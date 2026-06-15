@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeepCrudeCN - 原油智能决策中枢</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #050b14;
+      --bg-secondary: #09111e;
+      --panel: rgba(8, 17, 31, 0.78);
+      --panel-strong: rgba(8, 17, 31, 0.92);
+      --panel-soft: rgba(15, 23, 42, 0.56);
+      --line: rgba(148, 163, 184, 0.2);
+      --line-strong: rgba(125, 211, 252, 0.32);
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --accent: #67e8f9;
+      --accent-strong: #38bdf8;
+      --accent-violet: #a78bfa;
+      --accent-emerald: #34d399;
+      --accent-amber: #f59e0b;
+      --accent-rose: #fb7185;
+      --shadow-panel: 0 28px 80px rgba(2, 6, 23, 0.46);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Noto Sans SC', sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 34%),
+        radial-gradient(circle at top right, rgba(167, 139, 250, 0.14), transparent 28%),
+        linear-gradient(180deg, #030712 0%, #07101d 44%, #040912 100%);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 88px 88px;
+      mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.92), transparent 92%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: auto -18vw -30vh auto;
+      width: 48vw;
+      height: 48vw;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(103, 232, 249, 0.12), transparent 66%);
+      filter: blur(18px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+    }
+
+    .glass-panel {
+      position: relative;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.78), rgba(8, 17, 31, 0.9));
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+
+    .glass-panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(115deg, rgba(255, 255, 255, 0.08), transparent 28%),
+        radial-gradient(circle at top right, rgba(125, 211, 252, 0.16), transparent 28%);
+      pointer-events: none;
+    }
+
+    .brand-label,
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: #c4b5fd;
+    }
+
+    .brand-label::before,
+    .section-kicker::before {
+      content: '';
+      width: 36px;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(196, 181, 253, 0.2), rgba(103, 232, 249, 0.96));
+    }
+
+    .brand-mark {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2.2rem, 4vw, 4rem);
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+      color: #f8fafc;
+    }
+
+    .hero-copy {
+      max-width: 44rem;
+      color: rgba(226, 232, 240, 0.84);
+      line-height: 1.8;
+    }
+
+    .hero-chip,
+    .status-chip,
+    .module-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(103, 232, 249, 0.18);
+      background: rgba(8, 17, 31, 0.56);
+      padding: 0.55rem 0.95rem;
+      font-size: 12px;
+      color: rgba(226, 232, 240, 0.86);
+    }
+
+    .hero-chip::before,
+    .status-chip::before,
+    .module-chip::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-violet));
+      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.08);
+    }
+
+    .insight-card,
+    .data-card,
+    .sub-card {
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(8, 17, 31, 0.88), rgba(15, 23, 42, 0.82));
+      box-shadow: 0 18px 48px rgba(2, 6, 23, 0.38);
+    }
+
+    .insight-card {
+      min-height: 132px;
+      padding: 1.25rem;
+    }
+
+    .insight-step {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.16), rgba(167, 139, 250, 0.24));
+      color: var(--accent);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .insight-card p:last-child {
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+
+    .nav-shell {
+      border-radius: 999px;
+      border: 1px solid rgba(125, 211, 252, 0.14);
+      background: rgba(7, 13, 24, 0.78);
+      box-shadow: 0 18px 50px rgba(2, 6, 23, 0.32);
+      backdrop-filter: blur(20px);
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      padding: 0.65rem 1.1rem;
+      color: rgba(226, 232, 240, 0.72);
+      transition: all 160ms ease;
+    }
+
+    .tab-btn:hover {
+      color: #f8fafc;
+      border-color: rgba(103, 232, 249, 0.18);
+      background: rgba(15, 23, 42, 0.6);
+    }
+
+    .tab-active {
+      border-color: rgba(103, 232, 249, 0.36);
+      background: linear-gradient(135deg, rgba(8, 145, 178, 0.28), rgba(59, 130, 246, 0.26));
+      color: #f8fafc;
+      box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.18), 0 12px 32px rgba(6, 182, 212, 0.16);
+    }
+
+    .panel-title {
+      font-size: clamp(1.5rem, 2vw, 2rem);
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .panel-description {
+      color: rgba(226, 232, 240, 0.74);
+      line-height: 1.75;
+    }
+
+    .data-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .data-card::after {
+      content: '';
+      position: absolute;
+      inset: auto -6rem -6rem auto;
+      width: 12rem;
+      height: 12rem;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(103, 232, 249, 0.1), transparent 64%);
+      pointer-events: none;
+    }
+
+    .metric-label {
+      color: var(--text-secondary);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2rem, 3vw, 3rem);
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+      color: #f8fafc;
+    }
+
+    .metric-hint {
+      color: rgba(226, 232, 240, 0.76);
+    }
+
+    .sub-card {
+      padding: 1rem;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.7), rgba(8, 17, 31, 0.9));
+    }
+
+    .sub-card h3,
+    .sub-card strong {
+      color: #f8fafc;
+    }
+
+    .sub-card p {
+      color: var(--text-secondary);
+      line-height: 1.65;
+    }
+
+    .section-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      border-radius: 999px;
+      border: 1px solid rgba(103, 232, 249, 0.18);
+      background: rgba(8, 17, 31, 0.56);
+      padding: 0.7rem 1rem;
+      font-size: 13px;
+      color: rgba(226, 232, 240, 0.78);
+    }
+
+    .section-badge::before {
+      content: '';
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.08);
+    }
+
+    .select-control,
+    .ghost-btn,
+    .primary-btn {
+      min-height: 46px;
+      border-radius: 16px;
+      transition: all 160ms ease;
+    }
+
+    .select-control {
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(8, 17, 31, 0.66);
+      padding: 0 1rem;
+      color: #f8fafc;
+      outline: none;
+    }
+
+    .select-control:focus {
+      border-color: rgba(103, 232, 249, 0.42);
+      box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.12);
+    }
+
+    .ghost-btn {
+      border: 1px solid rgba(125, 211, 252, 0.2);
+      background: rgba(14, 25, 45, 0.72);
+      color: #cbd5e1;
+      padding: 0 1rem;
+    }
+
+    .ghost-btn:hover {
+      border-color: rgba(125, 211, 252, 0.36);
+      color: #f8fafc;
+      transform: translateY(-1px);
+    }
+
+    .primary-btn {
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      background: linear-gradient(135deg, rgba(8, 145, 178, 0.84), rgba(37, 99, 235, 0.84));
+      color: #f8fafc;
+      padding: 0 1rem;
+      box-shadow: 0 18px 36px rgba(6, 182, 212, 0.16);
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 22px 40px rgba(6, 182, 212, 0.2);
+    }
+
+    #map {
+      height: 420px;
+      border-radius: 22px;
+      border: 1px solid rgba(103, 232, 249, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.06);
+    }
+
+    .leaflet-container {
+      background: #050b14;
+      color: #e2e8f0;
+    }
+
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: rgba(8, 17, 31, 0.94);
+      color: #e2e8f0;
+    }
+
+    .range-shell {
+      border-radius: 20px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(8, 17, 31, 0.54);
+      padding: 1rem 1rem 0.9rem;
+    }
+
+    .range-shell input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-strong);
+    }
+
+    .range-shell input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .range-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .range-meta label {
+      color: rgba(226, 232, 240, 0.88);
+      font-weight: 500;
+    }
+
+    .range-value {
+      font-family: 'Space Grotesk', sans-serif;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .status-block {
+      border-radius: 20px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(8, 17, 31, 0.58);
+      padding: 1rem;
+    }
+
+    .status-block p:first-child {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .status-block p:last-child {
+      margin-top: 0.35rem;
+      color: #f8fafc;
+    }
+
+    .chart-shell {
+      position: relative;
+      min-height: 320px;
+    }
+
+    .chart-annotation-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      margin-top: 1.15rem;
+    }
+
+    .chart-annotation {
+      min-width: 170px;
+      flex: 1 1 180px;
+      border-radius: 18px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      background:
+        radial-gradient(circle at top left, rgba(103, 232, 249, 0.12), transparent 44%),
+        rgba(8, 17, 31, 0.7);
+      padding: 0.8rem 0.95rem;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+    }
+
+    .chart-annotation[data-tone="positive"] {
+      border-color: rgba(52, 211, 153, 0.24);
+      background:
+        radial-gradient(circle at top left, rgba(52, 211, 153, 0.14), transparent 44%),
+        rgba(8, 17, 31, 0.72);
+    }
+
+    .chart-annotation[data-tone="warning"] {
+      border-color: rgba(245, 158, 11, 0.24);
+      background:
+        radial-gradient(circle at top left, rgba(245, 158, 11, 0.16), transparent 44%),
+        rgba(8, 17, 31, 0.72);
+    }
+
+    .chart-annotation[data-tone="danger"] {
+      border-color: rgba(251, 113, 133, 0.24);
+      background:
+        radial-gradient(circle at top left, rgba(251, 113, 133, 0.16), transparent 44%),
+        rgba(8, 17, 31, 0.72);
+    }
+
+    .chart-annotation-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .chart-annotation-label::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 0 6px rgba(103, 232, 249, 0.08);
+    }
+
+    .chart-annotation[data-tone="positive"] .chart-annotation-label::before {
+      background: var(--accent-emerald);
+      box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.08);
+    }
+
+    .chart-annotation[data-tone="warning"] .chart-annotation-label::before {
+      background: var(--accent-amber);
+      box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.08);
+    }
+
+    .chart-annotation[data-tone="danger"] .chart-annotation-label::before {
+      background: var(--accent-rose);
+      box-shadow: 0 0 0 6px rgba(251, 113, 133, 0.08);
+    }
+
+    .chart-annotation-value {
+      display: block;
+      margin-top: 0.55rem;
+      color: #f8fafc;
+      font-family: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .chart-annotation-copy {
+      display: block;
+      margin-top: 0.4rem;
+      color: rgba(226, 232, 240, 0.74);
+      font-size: 0.86rem;
+      line-height: 1.55;
+    }
+
+    canvas {
+      margin-top: 1rem;
+    }
+
+    .word-cloud {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.9rem;
+      width: 100%;
+    }
+
+    .word-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100px;
+      width: 100%;
+      border-radius: 26px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      background:
+        radial-gradient(circle at top left, rgba(103, 232, 249, 0.12), transparent 42%),
+        rgba(15, 23, 42, 0.72);
+      padding: 1rem 1.2rem;
+      font-weight: 600;
+      line-height: 1.3;
+      text-align: center;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+    }
+
+    .word-pill[data-rank="1"] {
+      min-height: 132px;
+      background:
+        radial-gradient(circle at top left, rgba(103, 232, 249, 0.18), transparent 42%),
+        linear-gradient(135deg, rgba(8, 145, 178, 0.18), rgba(15, 23, 42, 0.86));
+    }
+
+    .word-pill[data-rank="2"],
+    .word-pill[data-rank="3"] {
+      min-height: 116px;
+    }
+
+    .news-item {
+      padding: 0.95rem 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .news-item:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .news-item-title {
+      color: #f8fafc;
+      font-weight: 600;
+      line-height: 1.6;
+    }
+
+    .news-item-meta {
+      margin-top: 0.4rem;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      font-size: 0.95rem;
+    }
+
+    .error-banner {
+      max-width: 80rem;
+      margin: 1rem auto 2rem;
+      border-radius: 18px;
+      border: 1px solid rgba(251, 113, 133, 0.22);
+      background: rgba(69, 10, 10, 0.34);
+      padding: 1rem 1.2rem;
+      color: #fecdd3;
+      box-shadow: 0 14px 36px rgba(127, 29, 29, 0.2);
+    }
+
+    @media (max-width: 1024px) {
+      .nav-shell {
+        border-radius: 24px;
+      }
+
+      .tab-btn {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 768px) {
+      body::before {
+        background-size: 56px 56px;
+      }
+
+      .brand-mark {
+        font-size: 2.4rem;
+      }
+
+      .glass-panel,
+      .data-card,
+      .sub-card {
+        border-radius: 22px;
+      }
+
+      #map {
+        height: 340px;
+      }
+    }
+
+    @media (min-width: 768px) {
+      .word-cloud {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .word-pill[data-rank="1"] {
+        grid-column: span 2;
+      }
+    }
+
+    @media (min-width: 1280px) {
+      .word-cloud {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-auto-rows: minmax(96px, 1fr);
+      }
+
+      .word-pill[data-rank="1"] {
+        grid-column: span 2;
+        grid-row: span 2;
+        min-height: 100%;
+      }
+
+      .word-pill[data-rank="2"] {
+        grid-column: span 2;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="max-w-7xl mx-auto px-6 pt-8">
+      <div class="glass-panel rounded-[32px] px-6 py-7 lg:px-8 lg:py-8">
+        <div class="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
+          <div class="space-y-5">
+            <div class="brand-label">Hydrocarbon Intelligence Stack</div>
+            <div class="space-y-4">
+              <p class="brand-mark">DeepCrudeCN</p>
+              <div class="space-y-3">
+                <h1 class="text-3xl font-bold tracking-tight text-slate-50 lg:text-5xl">原油数据智能决策中枢</h1>
+                <p class="hero-copy text-base lg:text-lg">聚合库存热力、价差异常、风险推演与本土舆情信号，用统一仪表台把原本分散的原油分析链路收敛成一个更现代、更直观的决策工作台。</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              <span class="hero-chip">全域库存</span>
+              <span class="hero-chip">价差套利</span>
+              <span class="hero-chip">风险沙盘</span>
+              <span class="hero-chip">舆情雷达</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="insight-card">
+              <span class="insight-step">01</span>
+              <p class="mb-2 text-sm font-semibold text-slate-100">Inventory Mesh</p>
+              <p class="text-sm">将油库容量、利用率与热力地图放在同一视图，快速识别区域拥堵和调度压力。</p>
+            </div>
+            <div class="insight-card">
+              <span class="insight-step">02</span>
+              <p class="mb-2 text-sm font-semibold text-slate-100">Spread Monitor</p>
+              <p class="text-sm">用 Z-Score 趋势和交易信号卡突出偏离状态，减少盯盘成本。</p>
+            </div>
+            <div class="insight-card">
+              <span class="insight-step">03</span>
+              <p class="mb-2 text-sm font-semibold text-slate-100">Scenario Lab</p>
+              <p class="text-sm">风险沙盘保留实时特征流和手工情景双模式，方便做应急推演。</p>
+            </div>
+            <div class="insight-card">
+              <span class="insight-step">04</span>
+              <p class="mb-2 text-sm font-semibold text-slate-100">Signal Radar</p>
+              <p class="text-sm">舆情趋势、词云与重点新闻并排呈现，帮助判断情绪扰动是否可交易。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="sticky top-4 z-20 max-w-7xl mx-auto px-6 pt-5">
+      <div class="nav-shell p-2">
+        <div class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+          <button data-tab="inventory" class="tab-btn tab-active font-medium">全域库存看板</button>
+          <button data-tab="arbitrage" class="tab-btn font-medium text-slate-600">价差套利分析仪</button>
+          <button data-tab="risk" class="tab-btn font-medium text-slate-600">风险推演沙盘</button>
+          <button data-tab="sentiment" class="tab-btn font-medium text-slate-600">本土舆情雷达</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
+      <section id="panel-inventory" class="space-y-5">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div class="space-y-3">
+            <div class="section-kicker">Inventory Intelligence</div>
+            <div>
+              <h2 class="panel-title">全域库存监控看板</h2>
+            </div>
+          </div>
+          <div class="section-badge">空间热力与利用率联动</div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          <div class="data-card p-5 xl:col-span-4 lg:p-6">
+            <p class="metric-label">总库存 / 总容量</p>
+            <p class="metric-value mt-4" id="inv-total">--</p>
+            <p class="metric-hint mt-3" id="inv-util">--</p>
+            <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="sub-card">
+                <p class="text-xs uppercase tracking-[0.24em] text-slate-500">Data Fabric</p>
+                <strong class="mt-2 block text-lg">实时库存链路</strong>
+                <p class="mt-2 text-sm">沿用现有后端数据流，前端只更新卡片层级和视觉表达。</p>
+              </div>
+              <div class="sub-card">
+                <p class="text-xs uppercase tracking-[0.24em] text-slate-500">Ops View</p>
+                <strong class="mt-2 block text-lg">调度优先级</strong>
+                <p class="mt-2 text-sm">结合热力地图和历史曲线，快速看清累库与去库切换节奏。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="data-card p-5 xl:col-span-8 lg:p-6">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p class="metric-label">地理分布与热力点</p>
+                <p class="mt-2 text-sm text-slate-300">绿表示累库，橙表示去库。暗色底图用于强化信号点位。</p>
+              </div>
+              <span class="status-chip">Dark Map Layer</span>
+            </div>
+            <div class="mt-5">
+              <div id="map"></div>
+            </div>
+          </div>
+
+          <div class="data-card p-5 xl:col-span-12 lg:p-6">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <p class="metric-label">单体油库历史库存</p>
+                <p class="mt-2 text-sm text-slate-300">选择油库后拉取历史序列。页面结构更新，接口与返回字段保持原样。</p>
+              </div>
+              <div class="flex flex-col gap-3 sm:flex-row">
+                <select id="depot-select" class="select-control min-w-[220px]"></select>
+                <button id="btn-history" class="primary-btn">查看历史</button>
+              </div>
+            </div>
+            <div id="inv-annotations" class="chart-annotation-strip" aria-live="polite"></div>
+            <div class="chart-shell">
+              <canvas id="chart-inventory" height="120"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-arbitrage" class="hidden space-y-5">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div class="space-y-3">
+            <div class="section-kicker">Spread Monitor</div>
+            <div>
+              <h2 class="panel-title">价差套利分析仪</h2>
+            </div>
+          </div>
+          <div class="section-badge">Z-Score 异常识别</div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div class="data-card p-5 lg:p-6">
+            <p class="metric-label">当前 Z-Score</p>
+            <p class="metric-value mt-4" id="z-score-val">--</p>
+            <p class="metric-hint mt-3" id="z-score-msg">--</p>
+          </div>
+          <div class="data-card p-5 lg:p-6 border-l-4" id="signal-box">
+            <p class="metric-label">交易信号</p>
+            <p class="mt-4 text-3xl font-bold text-slate-50" id="signal-type">--</p>
+            <p class="metric-hint mt-3" id="signal-msg">--</p>
+          </div>
+          <div class="data-card p-5 lg:p-6">
+            <p class="metric-label">价差偏离度</p>
+            <p class="metric-value mt-4" id="deviation-val">--</p>
+            <p class="metric-hint mt-3">保持原有计算逻辑，仅升级界面展示。</p>
+          </div>
+        </div>
+
+        <div class="data-card p-5 lg:p-6">
+          <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p class="metric-label">SC-Brent 价差 Z-Score 趋势</p>
+              <p class="mt-2 text-sm text-slate-300">阈值线固定在 ±2 标准差，便于识别可执行区间。</p>
+            </div>
+            <span class="status-chip">Threshold Overlay</span>
+          </div>
+          <div id="spread-annotations" class="chart-annotation-strip" aria-live="polite"></div>
+          <div class="chart-shell">
+            <canvas id="chart-spread" height="200"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-risk" class="hidden space-y-5">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div class="space-y-3">
+            <div class="section-kicker">Scenario Lab</div>
+            <div>
+              <h2 class="panel-title">交互式风险推演沙盘</h2>
+            </div>
+          </div>
+          <div class="section-badge">实时特征 + 手工情景</div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div class="data-card p-5 space-y-4 lg:p-6">
+            <div class="sub-card">
+              <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <label class="flex items-center gap-3 text-sm text-slate-200">
+                  <input id="risk-use-live" type="checkbox" checked class="h-4 w-4 rounded border-slate-500 bg-slate-900 text-cyan-400 focus:ring-cyan-300" />
+                  使用实时特征流
+                </label>
+                <button id="btn-risk-sync" class="ghost-btn text-sm">同步实时特征</button>
+              </div>
+              <p id="risk-live-features" class="mt-3 text-sm text-slate-400">--</p>
+            </div>
+
+            <div class="range-shell">
+              <div class="range-meta">
+                <label for="slider-inventory-change">库存变化率 (%)</label>
+                <span id="val-inventory-change" class="range-value">0</span>
+              </div>
+              <input type="range" id="slider-inventory-change" min="-20" max="20" value="0" />
+            </div>
+
+            <div class="range-shell">
+              <div class="range-meta">
+                <label for="slider-inventory-level">库存水平 (0-100)</label>
+                <span id="val-inventory-level" class="range-value">75</span>
+              </div>
+              <input type="range" id="slider-inventory-level" min="0" max="100" value="75" />
+            </div>
+
+            <div class="range-shell">
+              <div class="range-meta">
+                <label for="slider-sentiment">情绪指数 (0-100)</label>
+                <span id="val-sentiment" class="range-value">50</span>
+              </div>
+              <input type="range" id="slider-sentiment" min="0" max="100" value="50" />
+            </div>
+
+            <div class="range-shell">
+              <div class="range-meta">
+                <label for="slider-policy">政策冲击 (-10~10)</label>
+                <span id="val-policy" class="range-value">0</span>
+              </div>
+              <input type="range" id="slider-policy" min="-10" max="10" value="0" />
+            </div>
+
+            <button id="btn-risk-calc" class="primary-btn w-full">计算风险</button>
+          </div>
+
+          <div class="data-card p-5 space-y-5 lg:p-6">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="status-block">
+                <p>暴跌概率</p>
+                <p class="mt-2 text-3xl font-bold text-slate-50" id="risk-crash">--</p>
+              </div>
+              <div class="status-block">
+                <p>预期跌幅</p>
+                <p class="mt-2 text-3xl font-bold text-slate-50" id="risk-drop">--</p>
+              </div>
+              <div class="status-block sm:col-span-2 border" id="risk-level-box">
+                <p>风险等级</p>
+                <p class="mt-2 text-2xl font-bold text-slate-50" id="risk-level">--</p>
+              </div>
+              <div class="status-block sm:col-span-2">
+                <p>当前计算输入</p>
+                <p class="mt-2 text-sm text-slate-300" id="risk-inputs-summary">--</p>
+              </div>
+            </div>
+
+            <div>
+              <p class="metric-label">价格变动概率分布</p>
+              <div id="risk-annotations" class="chart-annotation-strip" aria-live="polite"></div>
+              <div class="chart-shell">
+                <canvas id="chart-risk" height="180"></canvas>
+              </div>
+            </div>
+
+            <div class="sub-card">
+              <p class="metric-label">行动建议</p>
+              <ul id="risk-advices" class="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-300"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-sentiment" class="hidden space-y-5">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div class="space-y-3">
+            <div class="section-kicker">Signal Radar</div>
+            <div>
+              <h2 class="panel-title">本土舆情雷达</h2>
+            </div>
+          </div>
+          <div class="section-badge">多源舆情聚合</div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div class="data-card p-5 lg:p-6">
+            <p class="metric-label">情绪指数趋势</p>
+            <div id="sentiment-annotations" class="chart-annotation-strip" aria-live="polite"></div>
+            <div class="chart-shell">
+              <canvas id="chart-sentiment" height="200"></canvas>
+            </div>
+          </div>
+          <div class="data-card p-5 lg:p-6">
+            <p class="metric-label">多空占比</p>
+            <div id="ratio-annotations" class="chart-annotation-strip" aria-live="polite"></div>
+            <div class="chart-shell">
+              <canvas id="chart-ratio" height="200"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6">
+          <div class="data-card p-5 lg:p-6">
+            <p class="metric-label">热词云</p>
+            <p class="mt-2 text-sm text-slate-300">热词云改为整行铺满的高密度视图，优先观察主导叙事和词频聚集。</p>
+            <div id="wordcloud" class="word-cloud min-h-[320px] lg:min-h-[420px] xl:min-h-[520px] mt-5"></div>
+          </div>
+          <div class="data-card p-5 lg:p-6">
+            <p class="metric-label">重要新闻</p>
+            <ul id="news-list" class="mt-4"></ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:8000';
+    const TILE_LAYER_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+    const TILE_LAYER_ATTR = '&copy; OpenStreetMap contributors &copy; CARTO';
+
+    const CALLOUT_PALETTES = {
+      info: {
+        bg: 'rgba(8, 17, 31, 0.92)',
+        border: 'rgba(103, 232, 249, 0.34)',
+        line: 'rgba(103, 232, 249, 0.66)',
+        dot: '#67e8f9',
+      },
+      positive: {
+        bg: 'rgba(6, 24, 20, 0.94)',
+        border: 'rgba(52, 211, 153, 0.34)',
+        line: 'rgba(52, 211, 153, 0.66)',
+        dot: '#34d399',
+      },
+      warning: {
+        bg: 'rgba(36, 18, 7, 0.94)',
+        border: 'rgba(245, 158, 11, 0.36)',
+        line: 'rgba(245, 158, 11, 0.72)',
+        dot: '#f59e0b',
+      },
+      danger: {
+        bg: 'rgba(38, 10, 18, 0.94)',
+        border: 'rgba(251, 113, 133, 0.38)',
+        line: 'rgba(251, 113, 133, 0.74)',
+        dot: '#fb7185',
+      },
+    };
+
+    if (window.Chart) {
+      Chart.defaults.color = '#cbd5e1';
+      Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.14)';
+      Chart.defaults.font.family = "'Space Grotesk', 'Noto Sans SC', sans-serif";
+      Chart.defaults.plugins.legend.labels.usePointStyle = true;
+      Chart.defaults.plugins.legend.labels.boxWidth = 12;
+      Chart.defaults.plugins.legend.labels.boxHeight = 12;
+      Chart.register({
+        id: 'chartInsight',
+        afterDatasetsDraw(chart, _args, pluginOptions) {
+          if (!pluginOptions) return;
+          const { ctx, chartArea } = chart;
+          if (!ctx || !chartArea) return;
+
+          const drawRoundedRect = (x, y, width, height, radius = 16) => {
+            const r = Math.min(radius, width / 2, height / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + width, y, x + width, y + height, r);
+            ctx.arcTo(x + width, y + height, x, y + height, r);
+            ctx.arcTo(x, y + height, x, y, r);
+            ctx.arcTo(x, y, x + width, y, r);
+            ctx.closePath();
+          };
+
+          const drawCallout = (anchorX, anchorY, callout) => {
+            if (!Number.isFinite(anchorX) || !Number.isFinite(anchorY) || !callout) return;
+            const palette = CALLOUT_PALETTES[callout.tone] || CALLOUT_PALETTES.info;
+            const label = String(callout.label || '');
+            const value = String(callout.value || '');
+            const hasValue = Boolean(value);
+
+            ctx.save();
+            ctx.font = '600 11px "Noto Sans SC", sans-serif';
+            const labelWidth = label ? ctx.measureText(label).width : 0;
+            ctx.font = '700 13px "Space Grotesk", "Noto Sans SC", sans-serif';
+            const valueWidth = value ? ctx.measureText(value).width : 0;
+
+            const bubbleWidth = Math.max(110, Math.ceil(Math.max(labelWidth, valueWidth) + 28));
+            const bubbleHeight = hasValue ? 50 : 30;
+            const desiredOffsetX = typeof callout.offsetX === 'number'
+              ? callout.offsetX
+              : (anchorX > (chartArea.left + chartArea.right) / 2 ? -bubbleWidth - 18 : 18);
+            const desiredOffsetY = typeof callout.offsetY === 'number'
+              ? callout.offsetY
+              : (anchorY < chartArea.top + (chartArea.bottom - chartArea.top) * 0.34 ? 18 : -bubbleHeight - 18);
+
+            let bubbleX = anchorX + desiredOffsetX;
+            let bubbleY = anchorY + desiredOffsetY;
+            bubbleX = Math.max(chartArea.left + 8, Math.min(bubbleX, chartArea.right - bubbleWidth - 8));
+            bubbleY = Math.max(chartArea.top + 8, Math.min(bubbleY, chartArea.bottom - bubbleHeight - 8));
+
+            const elbowX = desiredOffsetX >= 0 ? bubbleX : bubbleX + bubbleWidth;
+            const elbowY = bubbleY + bubbleHeight / 2;
+            const midX = desiredOffsetX >= 0
+              ? Math.min(anchorX + 16, elbowX - 8)
+              : Math.max(anchorX - 16, elbowX + 8);
+
+            ctx.strokeStyle = palette.line;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(anchorX, anchorY);
+            ctx.lineTo(midX, anchorY);
+            ctx.lineTo(elbowX, elbowY);
+            ctx.stroke();
+
+            ctx.fillStyle = palette.dot;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.arc(anchorX, anchorY, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = palette.bg;
+            ctx.strokeStyle = palette.border;
+            ctx.lineWidth = 1;
+            drawRoundedRect(bubbleX, bubbleY, bubbleWidth, bubbleHeight);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 11px "Noto Sans SC", sans-serif';
+            ctx.fillText(label, bubbleX + 14, bubbleY + 10);
+
+            if (hasValue) {
+              ctx.fillStyle = '#f8fafc';
+              ctx.font = '700 13px "Space Grotesk", "Noto Sans SC", sans-serif';
+              ctx.fillText(value, bubbleX + 14, bubbleY + 27);
+            }
+            ctx.restore();
+          };
+
+          const centerText = pluginOptions.centerText;
+          if (centerText && centerText.value) {
+            const palette = CALLOUT_PALETTES[centerText.tone] || CALLOUT_PALETTES.info;
+            const centerX = (chartArea.left + chartArea.right) / 2;
+            const centerY = (chartArea.top + chartArea.bottom) / 2;
+
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (centerText.label) {
+              ctx.fillStyle = '#94a3b8';
+              ctx.font = '600 11px "Noto Sans SC", sans-serif';
+              ctx.fillText(centerText.label, centerX, centerY - 18);
+            }
+
+            ctx.fillStyle = palette.dot;
+            ctx.font = '700 24px "Space Grotesk", "Noto Sans SC", sans-serif';
+            ctx.fillText(centerText.value, centerX, centerY + 2);
+
+            if (centerText.detail) {
+              ctx.fillStyle = '#cbd5e1';
+              ctx.font = '500 11px "Noto Sans SC", sans-serif';
+              ctx.fillText(centerText.detail, centerX, centerY + 21);
+            }
+            ctx.restore();
+          }
+
+          const callouts = Array.isArray(pluginOptions.callouts) ? pluginOptions.callouts : [];
+          callouts.forEach(callout => {
+            const datasetIndex = Number.isInteger(callout?.datasetIndex) ? callout.datasetIndex : 0;
+            const dataIndex = Number.isInteger(callout?.dataIndex) ? callout.dataIndex : -1;
+            if (dataIndex < 0) return;
+            const meta = chart.getDatasetMeta(datasetIndex);
+            const element = meta?.data?.[dataIndex];
+            if (!element) return;
+            const props = element.getProps(['x', 'y'], true);
+            drawCallout(props.x, props.y, callout);
+          });
+        },
+      });
+    }
+
+    async function get(url) {
+      const r = await fetch(API_BASE + url);
+      if (!r.ok) throw new Error(r.statusText);
+      return r.json();
+    }
+
+    async function post(url, body) {
+      const r = await fetch(API_BASE + url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) throw new Error(r.statusText);
+      return r.json();
+    }
+
+    function alphaColor(hex, alpha) {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return `rgba(56, 189, 248, ${alpha})`;
+      const [r, g, b] = [clean.slice(0, 2), clean.slice(2, 4), clean.slice(4, 6)].map(v => parseInt(v, 16));
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function formatValue(value, digits = 1) {
+      const num = Number(value);
+      return Number.isFinite(num) ? num.toFixed(digits) : '--';
+    }
+
+    function formatSignedValue(value, digits = 1, suffix = '') {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return '--';
+      const prefix = num > 0 ? '+' : '';
+      return `${prefix}${num.toFixed(digits)}${suffix}`;
+    }
+
+    function formatPercent(value, digits = 1) {
+      const num = Number(value);
+      return Number.isFinite(num) ? `${num.toFixed(digits)}%` : '--';
+    }
+
+    function isRoundedZero(value, digits = 1) {
+      const num = Number(value);
+      return Number.isFinite(num) && Number(num.toFixed(digits)) === 0;
+    }
+
+    function shortDate(value) {
+      if (!value) return '--';
+      const text = String(value);
+      return text.length >= 10 ? text.slice(5, 10) : text;
+    }
+
+    function sumNumbers(values = []) {
+      return values.reduce((total, current) => total + (Number(current) || 0), 0);
+    }
+
+    function getExtremaPoint(values, mode = 'max', scoreFn = value => value) {
+      if (!Array.isArray(values) || !values.length) return null;
+      let best = null;
+      values.forEach((item, index) => {
+        const value = Number(item);
+        if (!Number.isFinite(value)) return;
+        const score = Number(scoreFn(value, index));
+        if (!Number.isFinite(score)) return;
+        if (!best || (mode === 'min' ? score < best.score : score > best.score)) {
+          best = { index, value, score };
+        }
+      });
+      return best;
+    }
+
+    function renderChartSummary(targetId, items) {
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const validItems = (items || []).filter(item => item && item.label && item.value);
+      target.innerHTML = validItems.map(item => `
+        <div class="chart-annotation" data-tone="${escapeHtml(item.tone || 'info')}">
+          <span class="chart-annotation-label">${escapeHtml(item.label)}</span>
+          <strong class="chart-annotation-value">${escapeHtml(item.value)}</strong>
+          ${item.detail ? `<span class="chart-annotation-copy">${escapeHtml(item.detail)}</span>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function classifySpreadState(zScore) {
+      const value = Number(zScore);
+      if (value >= 2) {
+        return { label: '做空区间', tone: 'danger', detail: '高于 +2σ，均值回归压力增强' };
+      }
+      if (value <= -2) {
+        return { label: '做多区间', tone: 'positive', detail: '低于 -2σ，价差修复窗口打开' };
+      }
+      return { label: '观望区间', tone: 'warning', detail: '仍处于 ±2σ 内，先等突破' };
+    }
+
+    function classifySentimentState(value) {
+      const current = Number(value);
+      if (current >= 65) {
+        return { label: '偏多', tone: 'positive', detail: '风险偏好回暖，做多叙事更强' };
+      }
+      if (current <= 35) {
+        return { label: '偏空', tone: 'danger', detail: '避险情绪占上风，注意波动放大' };
+      }
+      return { label: '中性', tone: 'info', detail: '多空拉锯，情绪暂未形成单边' };
+    }
+
+    function chartOptions(extra = {}) {
+      const base = {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        layout: {
+          padding: { top: 8, right: 8, bottom: 4, left: 4 },
+        },
+        plugins: {
+          legend: {
+            labels: {
+              color: '#cbd5e1',
+            },
+          },
+          tooltip: {
+            backgroundColor: 'rgba(8, 17, 31, 0.94)',
+            titleColor: '#f8fafc',
+            bodyColor: '#cbd5e1',
+            borderColor: 'rgba(103, 232, 249, 0.14)',
+            borderWidth: 1,
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: '#94a3b8', maxRotation: 0 },
+            grid: { color: 'rgba(148, 163, 184, 0.08)' },
+          },
+          y: {
+            ticks: { color: '#94a3b8' },
+            grid: { color: 'rgba(148, 163, 184, 0.08)' },
+          },
+        },
+      };
+      const extraPlugins = extra.plugins || {};
+      const extraScales = extra.scales || {};
+      const extraLegend = extraPlugins.legend || {};
+      const extraTooltip = extraPlugins.tooltip || {};
+
+      return {
+        ...base,
+        ...extra,
+        layout: {
+          ...base.layout,
+          ...(extra.layout || {}),
+          padding: {
+            ...(base.layout.padding || {}),
+            ...((extra.layout && extra.layout.padding) || {}),
+          },
+        },
+        plugins: {
+          ...base.plugins,
+          ...extraPlugins,
+          legend: {
+            ...base.plugins.legend,
+            ...extraLegend,
+            labels: {
+              ...base.plugins.legend.labels,
+              ...(extraLegend.labels || {}),
+            },
+          },
+          tooltip: {
+            ...base.plugins.tooltip,
+            ...extraTooltip,
+          },
+        },
+        scales: {
+          ...base.scales,
+          ...extraScales,
+          x: {
+            ...base.scales.x,
+            ...(extraScales.x || {}),
+            ticks: {
+              ...base.scales.x.ticks,
+              ...((extraScales.x && extraScales.x.ticks) || {}),
+            },
+            grid: {
+              ...base.scales.x.grid,
+              ...((extraScales.x && extraScales.x.grid) || {}),
+            },
+          },
+          y: {
+            ...base.scales.y,
+            ...(extraScales.y || {}),
+            ticks: {
+              ...base.scales.y.ticks,
+              ...((extraScales.y && extraScales.y.ticks) || {}),
+            },
+            grid: {
+              ...base.scales.y.grid,
+              ...((extraScales.y && extraScales.y.grid) || {}),
+            },
+          },
+        },
+      };
+    }
+
+    function initTileLayer(targetMap) {
+      L.tileLayer(TILE_LAYER_URL, {
+        attribution: TILE_LAYER_ATTR,
+        subdomains: 'abcd',
+        maxZoom: 20,
+      }).addTo(targetMap);
+    }
+
+    const sentimentState = {
+      loaded: false,
+      loadingPromise: null,
+      prefetchScheduled: false,
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('tab-active');
+          b.classList.add('text-slate-600');
+        });
+        btn.classList.add('tab-active');
+        btn.classList.remove('text-slate-600');
+        document.querySelectorAll('[id^="panel-"]').forEach(s => s.classList.add('hidden'));
+        document.getElementById('panel-' + btn.dataset.tab).classList.remove('hidden');
+        if (btn.dataset.tab === 'inventory') initMap();
+        if (btn.dataset.tab === 'sentiment') ensureSentimentLoaded();
+      });
+    });
+
+    let mapInstance = null;
+
+    function initMap() {
+      if (mapInstance) return;
+      mapInstance = L.map('map', { zoomControl: false }).setView([33, 120.5], 5);
+      L.control.zoom({ position: 'bottomright' }).addTo(mapInstance);
+      initTileLayer(mapInstance);
+    }
+
+    async function loadInventory() {
+      const res = await get('/inventory/overview');
+      const d = res.data;
+      document.getElementById('inv-total').textContent = d.total_inventory + ' / ' + d.total_capacity + ' 万方';
+      document.getElementById('inv-util').textContent = '利用率 ' + d.utilization_rate + '%';
+
+      const depotSelect = document.getElementById('depot-select');
+      depotSelect.innerHTML = d.depots.map(x => `<option value="${x.name}">${x.name}</option>`).join('');
+
+      if (mapInstance) mapInstance.remove();
+      mapInstance = L.map('map', { zoomControl: false }).setView([33, 120.5], 5);
+      L.control.zoom({ position: 'bottomright' }).addTo(mapInstance);
+      initTileLayer(mapInstance);
+      d.depots.forEach(depot => {
+        const circle = L.circleMarker([depot.lat, depot.lng], {
+          radius: 8 + depot.utilization / 10,
+          fillColor: depot.color,
+          color: '#dbeafe',
+          weight: 1.2,
+          fillOpacity: 0.88,
+        }).addTo(mapInstance);
+        circle.bindPopup(`${depot.name}<br/>库存 ${depot.inventory} 万方 · ${depot.status} · 利用率 ${depot.utilization}%`);
+      });
+    }
+
+    let chartInventory = null;
+    document.getElementById('btn-history').addEventListener('click', async () => {
+      const name = document.getElementById('depot-select').value;
+      const res = await get('/inventory/history?depot_name=' + encodeURIComponent(name));
+      const { dates, inventory } = res.data;
+      const labels = dates.slice(-30);
+      const series = inventory.slice(-30).map(v => Number(v));
+      const latest = series[series.length - 1];
+      const previous = series.length > 1 ? series[series.length - 2] : latest;
+      const delta = latest - previous;
+      const deltaDisplay = isRoundedZero(delta, 1) ? formatValue(0, 1) : formatSignedValue(delta, 1);
+      const deltaTone = isRoundedZero(delta, 1) ? 'info' : delta > 0 ? 'warning' : 'positive';
+      const deltaDetail = isRoundedZero(delta, 1) ? '库存基本持平' : delta > 0 ? '累库抬升' : '去库延续';
+      const peak = getExtremaPoint(series, 'max');
+      const trough = getExtremaPoint(series, 'min');
+      const spotlight = peak && peak.index !== series.length - 1
+        ? { ...peak, label: '30日峰值', tone: 'info', detail: `${shortDate(labels[peak.index])} 触及高位` }
+        : (trough ? { ...trough, label: '30日低点', tone: 'positive', detail: `${shortDate(labels[trough.index])} 触及低位` } : null);
+
+      renderChartSummary('inv-annotations', [
+        {
+          label: '最新库存',
+          value: `${formatValue(latest, 1)} 万方`,
+          tone: 'info',
+          detail: `${shortDate(labels[labels.length - 1])} 更新`,
+        },
+        {
+          label: '较前一日',
+          value: `${deltaDisplay} 万方`,
+          tone: deltaTone,
+          detail: deltaDetail,
+        },
+        spotlight && {
+          label: spotlight.label,
+          value: `${formatValue(spotlight.value, 1)} 万方`,
+          tone: spotlight.tone,
+          detail: spotlight.detail,
+        },
+      ]);
+
+      if (chartInventory) chartInventory.destroy();
+      chartInventory = new Chart(document.getElementById('chart-inventory'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: '库存',
+            data: series,
+            borderColor: '#67e8f9',
+            backgroundColor: 'rgba(103, 232, 249, 0.16)',
+            fill: true,
+            tension: 0.32,
+            pointRadius: 0,
+          }],
+        },
+        options: chartOptions({
+          plugins: {
+            chartInsight: {
+              callouts: [
+                {
+                  datasetIndex: 0,
+                  dataIndex: labels.length - 1,
+                  label: '最新库存',
+                  value: `${formatValue(latest, 1)} 万方`,
+                  tone: 'info',
+                },
+                spotlight && {
+                  datasetIndex: 0,
+                  dataIndex: spotlight.index,
+                  label: spotlight.label,
+                  value: `${formatValue(spotlight.value, 1)} 万方`,
+                  tone: spotlight.tone,
+                },
+              ].filter(Boolean),
+            },
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+            y: { beginAtZero: false, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+          },
+        }),
+      });
+    });
+
+    let chartSpread = null;
+    async function loadArbitrage() {
+      const [spreadRes, signalsRes] = await Promise.all([get('/arbitrage/spread'), get('/arbitrage/signals')]);
+      const sd = spreadRes.data;
+      const sig = signalsRes.data;
+      const signalColor = sig.current_signal.color || '#f59e0b';
+
+      document.getElementById('z-score-val').textContent = sd.current_z_score.toFixed(2);
+      document.getElementById('z-score-msg').textContent = '当前价差 ' + sd.current_spread.toFixed(2);
+      document.getElementById('signal-type').textContent = sig.current_signal.type;
+      document.getElementById('signal-type').style.color = signalColor;
+      document.getElementById('signal-msg').textContent = sig.current_signal.message;
+
+      const signalBox = document.getElementById('signal-box');
+      signalBox.style.borderColor = signalColor;
+      signalBox.style.boxShadow = `0 18px 48px ${alphaColor(signalColor, 0.2)}, inset 0 0 0 1px ${alphaColor(signalColor, 0.18)}`;
+
+      document.getElementById('deviation-val').textContent = sd.deviation + '%';
+      const labels = sd.dates.slice(-60);
+      const zSeries = sd.z_score.slice(-60).map(v => Number(v));
+      const spreadState = classifySpreadState(sd.current_z_score);
+      const extreme = getExtremaPoint(zSeries, 'max', value => Math.abs(value));
+      const latestSignal = (sig.historical_signals || []).slice(-1)[0] || null;
+
+      renderChartSummary('spread-annotations', [
+        {
+          label: '当前 Z-Score',
+          value: formatValue(sd.current_z_score, 2),
+          tone: spreadState.tone,
+          detail: `${shortDate(labels[labels.length - 1])} 收盘`,
+        },
+        {
+          label: '阈值状态',
+          value: spreadState.label,
+          tone: spreadState.tone,
+          detail: spreadState.detail,
+        },
+        latestSignal
+          ? {
+              label: '最近触发',
+              value: `${latestSignal.signal} · ${shortDate(latestSignal.date)}`,
+              tone: latestSignal.signal === '做空' ? 'danger' : 'positive',
+              detail: `Z=${formatValue(latestSignal.z_score, 2)}`,
+            }
+          : (extreme ? {
+              label: '60日极值',
+              value: formatSignedValue(extreme.value, 2),
+              tone: Math.abs(extreme.value) >= 2 ? (extreme.value > 0 ? 'danger' : 'positive') : 'info',
+              detail: `${shortDate(labels[extreme.index])} 出现`,
+            } : null),
+      ]);
+
+      if (chartSpread) chartSpread.destroy();
+      chartSpread = new Chart(document.getElementById('chart-spread'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Z-Score',
+              data: zSeries,
+              borderColor: '#67e8f9',
+              backgroundColor: 'rgba(103, 232, 249, 0.14)',
+              fill: true,
+              tension: 0.26,
+              pointRadius: 0,
+            },
+            {
+              label: '+2σ',
+              data: sd.dates.slice(-60).map(() => 2),
+              borderColor: '#fb7185',
+              borderDash: [6, 6],
+              pointRadius: 0,
+            },
+            {
+              label: '-2σ',
+              data: sd.dates.slice(-60).map(() => -2),
+              borderColor: '#34d399',
+              borderDash: [6, 6],
+              pointRadius: 0,
+            },
+          ],
+        },
+        options: chartOptions({
+          plugins: {
+            chartInsight: {
+              callouts: [
+                {
+                  datasetIndex: 0,
+                  dataIndex: zSeries.length - 1,
+                  label: '当前',
+                  value: formatSignedValue(sd.current_z_score, 2),
+                  tone: spreadState.tone,
+                },
+                extreme && extreme.index !== zSeries.length - 1 && {
+                  datasetIndex: 0,
+                  dataIndex: extreme.index,
+                  label: '60日极值',
+                  value: formatSignedValue(extreme.value, 2),
+                  tone: Math.abs(extreme.value) >= 2 ? (extreme.value > 0 ? 'danger' : 'positive') : 'info',
+                },
+              ].filter(Boolean),
+            },
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+            y: { min: -3, max: 3, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+          },
+        }),
+      });
+    }
+
+    const sliders = [
+      { id: 'slider-inventory-change', valId: 'val-inventory-change', default: 0 },
+      { id: 'slider-inventory-level', valId: 'val-inventory-level', default: 75 },
+      { id: 'slider-sentiment', valId: 'val-sentiment', default: 50 },
+      { id: 'slider-policy', valId: 'val-policy', default: 0 },
+    ];
+
+    sliders.forEach(({ id, valId, default: defaultVal }) => {
+      const el = document.getElementById(id);
+      document.getElementById(valId).textContent = defaultVal;
+      el.addEventListener('input', () => { document.getElementById(valId).textContent = el.value; });
+    });
+
+    function setSliderValue(id, valId, value) {
+      const slider = document.getElementById(id);
+      const rounded = Math.round(Number(value));
+      slider.value = Number.isFinite(rounded) ? rounded : 0;
+      document.getElementById(valId).textContent = slider.value;
+    }
+
+    function updateRiskInputMode() {
+      const useLive = document.getElementById('risk-use-live').checked;
+      ['slider-inventory-change', 'slider-inventory-level', 'slider-sentiment'].forEach(id => {
+        const el = document.getElementById(id);
+        el.disabled = useLive;
+      });
+    }
+
+    function renderLiveFeatureSummary(live) {
+      if (!live) {
+        document.getElementById('risk-live-features').textContent = '--';
+        return;
+      }
+      const sources = live.sources || {};
+      const sentimentSourceCounts = (sources.sentiment && sources.sentiment.source_counts) || {};
+      const sentimentSource = Object.keys(sentimentSourceCounts).length
+        ? Object.entries(sentimentSourceCounts).sort((a, b) => b[1] - a[1])[0][0]
+        : 'unknown';
+      document.getElementById('risk-live-features').textContent =
+        `库存变化 ${live.inventory_change}% · 库存水平 ${live.inventory_level} · 情绪 ${live.sentiment_index} · 价差Z ${live.spread_z_score} ｜ 来源: ${sources.inventory?.source || 'unknown'} / ${sources.spread?.source || 'unknown'} / ${sentimentSource}`;
+    }
+
+    async function syncRiskFeatures(forceRefresh = false) {
+      const res = await get(`/risk/features?force_refresh=${forceRefresh}`);
+      const f = res.data;
+      setSliderValue('slider-inventory-change', 'val-inventory-change', f.inventory_change);
+      setSliderValue('slider-inventory-level', 'val-inventory-level', f.inventory_level);
+      setSliderValue('slider-sentiment', 'val-sentiment', f.sentiment_index);
+      renderLiveFeatureSummary(f);
+      return f;
+    }
+
+    let chartRisk = null;
+    async function calculateRisk() {
+      const useLive = document.getElementById('risk-use-live').checked;
+      const body = {
+        use_live_features: useLive,
+        policy_shock: +document.getElementById('slider-policy').value,
+      };
+      if (!useLive) {
+        body.inventory_change = +document.getElementById('slider-inventory-change').value;
+        body.inventory_level = +document.getElementById('slider-inventory-level').value;
+        body.sentiment_index = +document.getElementById('slider-sentiment').value;
+      }
+
+      const res = await post('/risk/calculate', body);
+      const d = res.data;
+      document.getElementById('risk-crash').textContent = d.crash_probability + '%';
+      document.getElementById('risk-drop').textContent = d.expected_drop + '%';
+      document.getElementById('risk-level').textContent = d.risk_level;
+
+      const riskLevelBox = document.getElementById('risk-level-box');
+      riskLevelBox.style.borderColor = d.risk_color;
+      riskLevelBox.style.boxShadow = `0 18px 40px ${alphaColor(d.risk_color, 0.18)}, inset 0 0 0 1px ${alphaColor(d.risk_color, 0.16)}`;
+
+      document.getElementById('risk-advices').innerHTML = d.advices.map(a => `<li>${a}</li>`).join('');
+      if (d.inputs) {
+        document.getElementById('risk-inputs-summary').textContent =
+          `库存变化 ${d.inputs.inventory_change}% · 库存水平 ${d.inputs.inventory_level} · 情绪 ${d.inputs.sentiment_index} · 价差Z ${d.inputs.spread_z_score} · 政策冲击 ${d.inputs.policy_shock}`;
+      }
+      if (d.feature_stream && d.feature_stream.enabled && d.feature_stream.live_features) {
+        renderLiveFeatureSummary(d.feature_stream.live_features);
+      }
+      const riskLabels = d.probability_distribution.labels || [];
+      const riskValues = (d.probability_distribution.data || []).map(v => Number(v));
+      const peakBar = getExtremaPoint(riskValues, 'max');
+      const deepDropProbability = sumNumbers(riskValues.slice(0, 3));
+      const recoveryProbability = sumNumbers(riskValues.slice(5));
+      const peakTone = peakBar
+        ? (peakBar.index <= 2 ? 'danger' : peakBar.index <= 4 ? 'warning' : 'positive')
+        : 'info';
+
+      renderChartSummary('risk-annotations', [
+        peakBar && {
+          label: '主导区间',
+          value: riskLabels[peakBar.index],
+          tone: peakTone,
+          detail: `${formatPercent(peakBar.value, 1)} 概率最高`,
+        },
+        {
+          label: '深跌概率',
+          value: formatPercent(deepDropProbability, 1),
+          tone: deepDropProbability >= 35 ? 'danger' : deepDropProbability >= 20 ? 'warning' : 'info',
+          detail: '落在 -10% 以下',
+        },
+        {
+          label: '修复概率',
+          value: formatPercent(recoveryProbability, 1),
+          tone: recoveryProbability >= 25 ? 'positive' : 'info',
+          detail: '回到 0% 以上',
+        },
+      ]);
+
+      if (chartRisk) chartRisk.destroy();
+      chartRisk = new Chart(document.getElementById('chart-risk'), {
+        type: 'bar',
+        data: {
+          labels: riskLabels,
+          datasets: [{
+            label: '概率%',
+            data: riskValues,
+            backgroundColor: ['#67e8f9', '#38bdf8', '#818cf8', '#fb7185'],
+            borderRadius: 10,
+          }],
+        },
+        options: chartOptions({
+          plugins: {
+            chartInsight: {
+              callouts: [
+                peakBar && {
+                  datasetIndex: 0,
+                  dataIndex: peakBar.index,
+                  label: '概率峰值',
+                  value: formatPercent(peakBar.value, 1),
+                  tone: peakTone,
+                },
+                riskValues[0] > 0 && peakBar && peakBar.index !== 0 && {
+                  datasetIndex: 0,
+                  dataIndex: 0,
+                  label: '极端尾部',
+                  value: formatPercent(riskValues[0], 1),
+                  tone: 'danger',
+                },
+              ].filter(Boolean),
+            },
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+            y: { beginAtZero: true, max: 40, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+          },
+        }),
+      });
+    }
+
+    document.getElementById('risk-use-live').addEventListener('change', updateRiskInputMode);
+    document.getElementById('btn-risk-sync').addEventListener('click', async () => {
+      await syncRiskFeatures(true);
+    });
+    document.getElementById('btn-risk-calc').addEventListener('click', calculateRisk);
+    updateRiskInputMode();
+
+    let chartSentiment = null;
+    let chartRatio = null;
+
+    function setSentimentLoadingState() {
+      document.getElementById('wordcloud').innerHTML = '<div class="word-pill" data-rank="1" style="grid-column:1/-1;color:#67e8f9;font-size:24px;">正在加载舆情热词...</div>';
+      document.getElementById('news-list').innerHTML = '<li class="news-item"><div class="news-item-title">正在加载舆情新闻...</div><div class="news-item-meta">首次请求会优先读取缓存或本地回退数据。</div></li>';
+    }
+
+    async function loadSentiment(forceRefresh = false) {
+      const suffix = forceRefresh ? '?force_refresh=true' : '';
+      const overviewRes = await get('/sentiment/overview' + suffix);
+      const overview = overviewRes.data || {};
+      const trend = overview.trend || { dates: [], sentiment_index: [] };
+      const ratio = overview.ratio || { long: 0, short: 0, neutral: 0 };
+      const wc = (overview.wordcloud && overview.wordcloud.words) || [];
+      const news = (overview.news && overview.news.news) || [];
+      const trendLabels = trend.dates || [];
+      const trendValues = (trend.sentiment_index || []).map(v => Number(v));
+      const latestSentiment = trendValues[trendValues.length - 1];
+      const compareIndex = Math.max(0, trendValues.length - 8);
+      const sentimentDelta = latestSentiment - (trendValues[compareIndex] ?? latestSentiment);
+      const sentimentDeltaDisplay = isRoundedZero(sentimentDelta, 1) ? formatValue(0, 1) : formatSignedValue(sentimentDelta, 1);
+      const sentimentDeltaTone = isRoundedZero(sentimentDelta, 1) ? 'info' : sentimentDelta > 0 ? 'positive' : 'danger';
+      const sentimentDeltaDetail = isRoundedZero(sentimentDelta, 1) ? '情绪基本持平' : sentimentDelta > 0 ? '情绪持续修复' : '情绪继续降温';
+      const sentimentState = classifySentimentState(latestSentiment);
+      const phaseHigh = getExtremaPoint(trendValues, 'max');
+      const phaseLow = getExtremaPoint(trendValues, 'min');
+      const phasePoint = phaseHigh && phaseHigh.index !== trendValues.length - 1
+        ? { ...phaseHigh, label: '阶段高点', tone: 'positive' }
+        : (phaseLow ? { ...phaseLow, label: '阶段低点', tone: 'danger' } : null);
+
+      renderChartSummary('sentiment-annotations', [
+        {
+          label: '最新情绪',
+          value: formatValue(latestSentiment, 1),
+          tone: sentimentState.tone,
+          detail: `${shortDate(trendLabels[trendLabels.length - 1])} 更新`,
+        },
+        {
+          label: '7日变化',
+          value: sentimentDeltaDisplay,
+          tone: sentimentDeltaTone,
+          detail: sentimentDeltaDetail,
+        },
+        {
+          label: '情绪状态',
+          value: sentimentState.label,
+          tone: sentimentState.tone,
+          detail: sentimentState.detail,
+        },
+      ]);
+
+      if (chartSentiment) chartSentiment.destroy();
+      chartSentiment = new Chart(document.getElementById('chart-sentiment'), {
+        type: 'line',
+        data: {
+          labels: trendLabels,
+          datasets: [{
+            label: '情绪指数',
+            data: trendValues,
+            borderColor: '#a78bfa',
+            backgroundColor: 'rgba(167, 139, 250, 0.18)',
+            fill: true,
+            tension: 0.34,
+            pointRadius: 0,
+          }],
+        },
+        options: chartOptions({
+          plugins: {
+            chartInsight: {
+              callouts: [
+                {
+                  datasetIndex: 0,
+                  dataIndex: trendValues.length - 1,
+                  label: '当前情绪',
+                  value: formatValue(latestSentiment, 1),
+                  tone: sentimentState.tone,
+                },
+                phasePoint && phasePoint.index !== trendValues.length - 1 && {
+                  datasetIndex: 0,
+                  dataIndex: phasePoint.index,
+                  label: phasePoint.label,
+                  value: formatValue(phasePoint.value, 1),
+                  tone: phasePoint.tone,
+                },
+              ].filter(Boolean),
+            },
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+            y: { min: 0, max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+          },
+        }),
+      });
+
+      const ratioLabels = ['多', '空', '中性'];
+      const ratioValues = [ratio.long, ratio.short, ratio.neutral].map(v => Number(v));
+      const dominant = getExtremaPoint(ratioValues, 'max');
+      const dominantLabel = dominant ? ratioLabels[dominant.index] : '中性';
+      const dominantValue = dominant ? dominant.value : 0;
+      const ratioTone = dominantLabel === '多' ? 'positive' : dominantLabel === '空' ? 'danger' : 'info';
+      const longShortGap = ratioValues[0] - ratioValues[1];
+      const longShortGapDisplay = isRoundedZero(longShortGap, 1) ? formatValue(0, 1) : formatSignedValue(longShortGap, 1);
+      const longShortGapTone = isRoundedZero(longShortGap, 1) ? 'info' : longShortGap > 0 ? 'positive' : 'danger';
+      const longShortGapDetail = isRoundedZero(longShortGap, 1) ? '多空基本均衡' : longShortGap > 0 ? '多头领先空头' : '空头领先多头';
+
+      renderChartSummary('ratio-annotations', [
+        {
+          label: '主导方向',
+          value: `${dominantLabel} ${formatPercent(dominantValue, 1)}`,
+          tone: ratioTone,
+          detail: dominantLabel === '多' ? '多头叙事占优' : dominantLabel === '空' ? '空头叙事占优' : '中性讨论占优',
+        },
+        {
+          label: '多空差',
+          value: `${longShortGapDisplay} 个点`,
+          tone: longShortGapTone,
+          detail: longShortGapDetail,
+        },
+        {
+          label: '中性占比',
+          value: formatPercent(ratioValues[2], 1),
+          tone: 'info',
+          detail: '观望讨论权重',
+        },
+      ]);
+
+      if (chartRatio) chartRatio.destroy();
+      chartRatio = new Chart(document.getElementById('chart-ratio'), {
+        type: 'doughnut',
+        data: {
+          labels: ratioLabels,
+          datasets: [{
+            data: ratioValues,
+            backgroundColor: ['#34d399', '#fb7185', '#64748b'],
+            borderColor: 'rgba(8, 17, 31, 0.92)',
+            borderWidth: 4,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: '#cbd5e1', usePointStyle: true },
+            },
+            chartInsight: {
+              centerText: {
+                label: '当前主导',
+                value: `${dominantLabel} ${formatPercent(dominantValue, 0)}`,
+                detail: `多空差 ${longShortGapDisplay} 个点`,
+                tone: ratioTone,
+              },
+            },
+          },
+        },
+      });
+
+      document.getElementById('wordcloud').innerHTML = wc.map((w, index) => {
+        const fontSize = Math.max(20, Math.min(54, w.size * 8.8));
+        return `<span class="word-pill" data-rank="${index + 1}" style="font-size:${fontSize}px;color:${w.color}">${w.text}</span>`;
+      }
+      ).join('');
+
+      document.getElementById('news-list').innerHTML = news.map(n =>
+        `<li class="news-item"><div class="news-item-title">${n.title}</div><div class="news-item-meta">${n.summary} · ${n.time}</div></li>`
+      ).join('');
+    }
+
+    async function ensureSentimentLoaded(forceRefresh = false) {
+      if (sentimentState.loaded && !forceRefresh) return;
+      if (sentimentState.loadingPromise) return sentimentState.loadingPromise;
+
+      setSentimentLoadingState();
+      sentimentState.loadingPromise = loadSentiment(forceRefresh)
+        .then(() => {
+          sentimentState.loaded = true;
+        })
+        .finally(() => {
+          sentimentState.loadingPromise = null;
+        });
+      return sentimentState.loadingPromise;
+    }
+
+    function scheduleSentimentPrefetch() {
+      if (sentimentState.prefetchScheduled) return;
+      sentimentState.prefetchScheduled = true;
+      const run = () => {
+        ensureSentimentLoaded(false).catch(err => console.error(err));
+      };
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(run, { timeout: 2500 });
+      } else {
+        setTimeout(run, 1200);
+      }
+    }
+
+    (async () => {
+      try {
+        await loadInventory();
+        initMap();
+        if (document.getElementById('depot-select').value) {
+          document.getElementById('btn-history').click();
+        }
+        await loadArbitrage();
+        await syncRiskFeatures(false);
+        await calculateRisk();
+        scheduleSentimentPrefetch();
+      } catch (e) {
+        console.error(e);
+        document.body.insertAdjacentHTML('beforeend', '<p class="error-banner">后端不可用，请先启动 `python -m uvicorn backend.app:app --port 8000`，然后刷新页面。</p>');
+      }
+    })();
+  </script>
+</body>
+</html>

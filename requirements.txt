@@ -1,0 +1,31 @@
+# Core data and ML
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+seaborn
+joblib
+torch
+tensorflow
+
+# Data access and crawling
+requests
+urllib3
+akshare
+tushare
+DrissionPage
+beautifulsoup4
+tqdm
+
+# Web app
+fastapi
+uvicorn
+python-multipart
+pydantic
+
+# LLM and report tooling
+openai
+python-docx
+PyMuPDF
+markdown
